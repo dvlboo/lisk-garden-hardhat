@@ -1,0 +1,27 @@
+{
+  "name": "lisk-garden-hardhat",
+  "version": "1.0.0",
+  "description": "learning hardhat and smart contracts development with lisk garden",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "0xkhai(cokro)",
+  "license": "ISC",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ignition": "^3.0.3",
+    "@nomicfoundation/hardhat-ignition-viem": "^3.0.3",
+    "@nomicfoundation/hardhat-toolbox-viem": "^5.0.0",
+    "@nomicfoundation/hardhat-viem": "^3.0.0",
+    "@types/chai": "^5.2.3",
+    "@types/node": "^22.18.12",
+    "chai": "^6.2.0",
+    "dotenv": "^17.2.3",
+    "forge-std": "github:foundry-rs/forge-std#v1.9.4",
+    "hardhat": "^3.0.8",
+    "typescript": "~5.8.0",
+    "viem": "^2.38.3"
+  },
+  "type": "module"
+}

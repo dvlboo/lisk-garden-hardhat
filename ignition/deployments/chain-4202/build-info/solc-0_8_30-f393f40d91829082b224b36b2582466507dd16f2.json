@@ -1,0 +1,39 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_30-f393f40d91829082b224b36b2582466507dd16f2",
+  "solcVersion": "0.8.30",
+  "solcLongVersion": "0.8.30+commit.73712a01",
+  "userSourceNameMap": {
+    "contracts/LiskGarden.sol": "project/contracts/LiskGarden.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "prague",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/LiskGarden.sol": {
+        "content": "// SPDX-License-Identifier: SEE LICENSE IN LICENSE\r\npragma solidity ^0.8.30;\r\n\r\ncontract LiskGarden {\r\n  enum GrowthStage { SEED, SPROUT, GROWING, BLOOMING }\r\n\r\n  struct Plant {\r\n    uint256 id;\r\n    address owner;\r\n    GrowthStage stage;\r\n    uint256 plantedDate;\r\n    uint256 lastWatered;\r\n    uint8 waterLevel;\r\n    bool exists;\r\n    bool isDead;\r\n  }\r\n\r\n  mapping (uint256 => Plant) public plants;\r\n  mapping (address => uint256[]) public userPlants;\r\n  uint256 public plantCounter;\r\n  address public owner;\r\n\r\n  uint256 public constant PLANT_PRICE = 0.001 ether;\r\n  uint256 public constant HARVEST_REWARD = 0.003 ether;\r\n  uint256 public constant STAGE_DURATION = 1 minutes;\r\n  uint256 public constant WATER_DEPLETION_TIME = 30 seconds;\r\n  uint8 public constant WATER_DEPLETION_RATE = 2;\r\n\r\n  event PlantSeeded(address indexed owner, uint256 indexed plantId);\r\n  event PlantWatered(uint256 indexed plantId, uint8 newWaterLevel);\r\n  event PlantHarvested(address indexed owner, uint256 indexed plantId, uint256 reward);\r\n  event StageAdvanced(uint256 indexed plantId, GrowthStage newStage);\r\n  event PlantDied(uint256 indexed plantId);\r\n\r\n  constructor() {\r\n    owner = msg.sender;\r\n  }\r\n\r\n  function plantSeed() external payable returns (uint256) {\r\n    require(msg.value >= PLANT_PRICE, \"Need 0.001 ETH to plant a seed\");\r\n    \r\n    plantCounter++;\r\n    uint256 newPlantId = plantCounter;\r\n\r\n    plants[newPlantId] = Plant({\r\n      id: newPlantId,\r\n      owner: msg.sender,\r\n      stage: GrowthStage.SEED,\r\n      plantedDate: block.timestamp,\r\n      lastWatered: block.timestamp,\r\n      waterLevel: 100,\r\n      exists: true,\r\n      isDead: false\r\n    });\r\n\r\n    userPlants[msg.sender].push(newPlantId);\r\n    emit PlantSeeded(msg.sender, newPlantId);\r\n    return newPlantId;\r\n  }\r\n\r\n  function calculateWaterLevel(uint256 plantId) public view returns (uint8) {\r\n    Plant storage plant = plants[plantId];\r\n    if (!plant.exists || plant.isDead) {\r\n      return 0;\r\n    }\r\n\r\n    uint256 timeSinceWatered = block.timestamp - plant.lastWatered;\r\n    uint256 waterLost = (timeSinceWatered / WATER_DEPLETION_TIME) * WATER_DEPLETION_RATE;\r\n\r\n    if (waterLost >= plant.waterLevel) {\r\n      return 0;\r\n    }\r\n    \r\n    return plant.waterLevel - uint8(waterLost);\r\n  }\r\n\r\n  function updateWaterLevel(uint256 plantId) internal {\r\n    Plant storage plant = plants[plantId];\r\n    uint8 currentWater = calculateWaterLevel(plantId);\r\n    plant.waterLevel = currentWater;\r\n    if (currentWater == 0 && !plant.isDead) {\r\n      plant.isDead = true;\r\n      emit PlantDied(plantId);\r\n    }\r\n  }\r\n\r\n  function waterPlant(uint256 plantId) external {\r\n    Plant storage plant = plants[plantId];\r\n    require(plant.exists, \"Plant does not exist\");\r\n    require(plant.owner == msg.sender, \"Not your plant\");\r\n    require(!plant.isDead, \"Plant is dead\");\r\n\r\n    plant.waterLevel = 100;\r\n    plant.lastWatered = block.timestamp;\r\n\r\n    emit PlantWatered(plantId, plant.waterLevel);\r\n\r\n    updatePlantStage(plantId);\r\n  }\r\n\r\n  function updatePlantStage(uint256 plantId) public {\r\n    Plant storage plant = plants[plantId];\r\n    require(plant.exists, \"Plant does not exist\");\r\n\r\n    updateWaterLevel(plantId);\r\n    if (plant.isDead) {\r\n      return;\r\n    }\r\n\r\n    uint256 timeSincePlanted = block.timestamp - plant.plantedDate;\r\n    GrowthStage oldStage = plant.stage;\r\n\r\n    if (timeSincePlanted >= STAGE_DURATION && plant.stage == GrowthStage.SEED) {\r\n      plant.stage = GrowthStage.SPROUT;\r\n    } else if (timeSincePlanted >= 2 * STAGE_DURATION && plant.stage == GrowthStage.SPROUT) {\r\n      plant.stage = GrowthStage.GROWING;\r\n    } else if (timeSincePlanted >= STAGE_DURATION && plant.stage == GrowthStage.GROWING) {\r\n      plant.stage = GrowthStage.BLOOMING;\r\n    }\r\n\r\n    if (plant.stage != oldStage) {\r\n      emit StageAdvanced(plantId, plant.stage);\r\n    }\r\n  }\r\n\r\n  function harvestPlant(uint256 plantId) external {\r\n    Plant storage plant = plants[plantId];\r\n    require(plant.exists, \"Plant does not exist\");\r\n    require(plant.owner == msg.sender, \"Not your plant\");\r\n    require(!plant.isDead, \"Plant is dead\");\r\n\r\n    updatePlantStage(plantId);\r\n    \r\n    require(plant.stage == GrowthStage.BLOOMING, \"Plant not ready for harvest\");\r\n    plant.exists = false;\r\n\r\n    emit PlantHarvested(msg.sender, plantId, HARVEST_REWARD);\r\n    (bool success, ) = msg.sender.call{value: HARVEST_REWARD}(\"\");\r\n    require(success, \"Transfer failed\");\r\n  }\r\n\r\n  function getPlant(uint256 plantId) external view returns (Plant memory) {\r\n    Plant memory plant = plants[plantId];\r\n    plant.waterLevel = calculateWaterLevel(plantId);\r\n    return plant;\r\n  }\r\n\r\n  function getUserPlants(address user) external view returns (uint256[] memory) {\r\n    return userPlants[user];\r\n  }\r\n\r\n  function withdraw() external {\r\n    require(msg.sender == owner, \"Only owner can withdraw\");\r\n    (bool success, ) = owner.call{value: address(this).balance}(\"\");\r\n    require(success, \"Withdraw failed\");\r\n  }\r\n\r\n  receive() external payable {}\r\n}"
+      }
+    }
+  }
+}
